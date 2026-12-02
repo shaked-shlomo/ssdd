@@ -1,6 +1,6 @@
 # Backlog
 
-The single list of remaining SSDD work. Updated 2026-11-17 at 3.9.2. All
+The single list of remaining SSDD work. Updated 2026-12-02 at 3.9.3. All
 five parts of v3 (`SPEC.md` → v3), v3.4, v3.5 and v3.6 have shipped; what's
 left of v3 is the migrations below. Not hardening. When an item
 ships, delete it here and record it in `CHANGELOG.md`. When one is planned,
@@ -57,15 +57,12 @@ finding with no row here doesn't exist. Fixed: the row moves to Done with the
 fix commit. On a public repo the row is public: name the problem and where it
 is, never how to exploit it. -->
 
-- [plan v3.5] Minor three selftests shipped since 3.4.0 fail in an installed
-  repo: they read `.ssdd/config.example.json`, which an install doesn't ship
-  — `mechanisms/hooks/` (convention-lint's example hex rule, review-gate's
-  routing examples) (final review, plan v3.5, 2026-11-02)
-- [plan v3.6] Minor `seedOne` writes through a dangling symlink at a seeded
-  path, for every seeded file — `bin/ssdd.mjs` (security-reviewer, plan v3.6,
-  2026-11-03)
-
 ## Done
+
+- [plan v3.5] Installed selftests that read `config.example.json` (four by
+  3.9.2) skip in an installed repo — fixed in `4c46ee0` (3.9.3).
+- [plan v3.6] `seedOne` no longer writes through a dangling symlink at a
+  seeded path — fixed in `4c46ee0` (3.9.3).
 
 ## Accepted limitations (no plan)
 
