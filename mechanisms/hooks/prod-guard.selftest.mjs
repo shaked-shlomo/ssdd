@@ -4,7 +4,7 @@
 // the Supabase pack has its own tests in packs/supabase/.
 // Run: node --test mechanisms/hooks/prod-guard.selftest.mjs
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,8 +143,9 @@ describe('prod-guard', () => {
     }
   });
 
-  it("the example config's lease-guarded force push asks; a plain push doesn't", () => {
-    const example = JSON.parse(readFileSync(join(HOOKS, '..', 'config.example.json'), 'utf8'));
+  const EXAMPLE = join(HOOKS, '..', 'config.example.json'); // source tree only
+  it("the example config's lease-guarded force push asks; a plain push doesn't", { skip: !existsSync(EXAMPLE) && 'source tree only' }, () => {
+    const example = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
     const repo = layout({ packs: {}, config: { productionGuard: { extraRules: example.productionGuard.extraRules } } });
     for (const cmd of ['git push --force-with-lease origin feat', 'git push --force-if-includes --force-with-lease=main:abc origin main',
       'git -C ../app push --force-with-lease', 'git -c push.default=current push --force-with-lease']) {

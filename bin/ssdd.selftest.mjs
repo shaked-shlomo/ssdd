@@ -252,6 +252,15 @@ describe('the backlog', () => {
     assert.match(r.out, /seeded {4}BACKLOG\.md/);
   });
 
+  it('a dangling symlink at a seeded path is named, and nothing is written through it (3.9.3)', () => {
+    symlinkSync('../outside.md', join(tgt, 'BACKLOG.md'));
+    const r = ssdd('install', tgt);
+    assert.equal(r.code, 0, r.out);
+    assert.ok(!existsSync(join(tgt, '..', 'outside.md')));
+    assert.equal(readlinkSync(join(tgt, 'BACKLOG.md')), '../outside.md');
+    assert.match(r.out, /not seeded BACKLOG\.md: it's a symlink to a missing file/);
+  });
+
   it('an existing BACKLOG.md is never touched', () => {
     put(tgt, 'BACKLOG.md', 'mine\n');
     assert.equal(ssdd('install', tgt).code, 0);

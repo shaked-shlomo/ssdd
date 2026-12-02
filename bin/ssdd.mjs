@@ -348,7 +348,15 @@ function seedOne(target, t, tree, s, log) {
   }
   let dst = t;
   if (t === 'AGENTS.md' && existsSync(join(target, 'AGENTS.md'))) dst = 'AGENTS.ssdd.md';
-  if (existsSync(join(target, dst))) return;
+  // lstat, not existsSync: a dangling symlink at the path would send the
+  // write to wherever it points.
+  let st = null;
+  try { st = lstatSync(join(target, dst)); } catch { /* absent */ }
+  if (st?.isSymbolicLink() && !existsSync(join(target, dst))) {
+    log(`not seeded ${dst}: it's a symlink to a missing file — remove it or point it at a real one`);
+    return;
+  }
+  if (st) return;
   writeFile(join(target, dst), readFileSync(join(tree, s)), join(tree, s));
   log(`seeded    ${dst}${dst !== t ? ' (merge into AGENTS.md, then delete it)' : ''}`);
 }
