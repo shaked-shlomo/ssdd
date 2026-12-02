@@ -298,6 +298,15 @@ describe('the outcome words (v3.5)', () => {
   });
 });
 
+describe('installed selftests (3.9.3)', () => {
+  it('a selftest that reads config.example.json skips where an install has none', () => {
+    const files = [...readdirSync(join(REPO, 'mechanisms/hooks')).filter((f) => f.endsWith('.selftest.mjs')).map((f) => `mechanisms/hooks/${f}`),
+      ...readdirSync(join(REPO, 'packs')).flatMap((d) => readdirSync(join(REPO, 'packs', d)).filter((f) => f.endsWith('.selftest.mjs')).map((f) => `packs/${d}/${f}`))];
+    const bad = files.filter((f) => { const t = read(f); return /config\.example\.json/.test(t) && !/skip: !existsSync\(/.test(t); });
+    assert.deepEqual(bad, []);
+  });
+});
+
 describe('skills-audit routing (3.9.2)', () => {
   it('each adopted skill gets a load line under ## Skills in AGENTS.md', () => {
     const t = read('skills/skills-audit/SKILL.md').replace(/\s+/g, ' ');

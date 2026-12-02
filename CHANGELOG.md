@@ -10,6 +10,22 @@ Versions follow semver, adapted to a framework that lives inside other repos:
 `bin/ssdd.mjs update` prints every entry between a repo's locked version and
 the target, so upgrade steps belong here and not only in commit messages.
 
+## [3.9.3] — 2026-12-02
+
+The two deferred findings, before prizma's migration.
+
+### Fixed
+- **Installed selftests pass.** Four selftests read
+  `mechanisms/config.example.json`, which an install doesn't ship, so
+  `node --test .ssdd/hooks/*.selftest.mjs .ssdd/packs/*/*.selftest.mjs` in an
+  injected repo failed 4 tests at 3.9.2. They now skip there (still run in
+  SSDD's own tree), and a repo test catches a new one that doesn't.
+- **`install` and `update` don't seed through a dangling symlink.** A
+  symlink to a missing file at a seeded path (`BACKLOG.md`,
+  `.ssdd/config.json`, …) made the seed write wherever it pointed. It's now
+  named (`not seeded <path>: it's a symlink to a missing file`) and left
+  alone.
+
 ## [3.9.2] — 2026-11-17
 
 ### Changed

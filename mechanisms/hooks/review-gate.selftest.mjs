@@ -1516,8 +1516,9 @@ describe('the pre-commit warns on lint findings', () => {
 
 // v3.3.2: the seeded config sends a typical source file to one or two
 // reviewers, not five, and test files to none.
-describe('the example config routes narrowly', () => {
-  const EXAMPLE = join(dirname(HOOK), '..', 'config.example.json');
+const EXAMPLE_CONFIG = join(dirname(HOOK), '..', 'config.example.json'); // source tree only
+describe('the example config routes narrowly', { skip: !existsSync(EXAMPLE_CONFIG) && 'source tree only' }, () => {
+  const EXAMPLE = EXAMPLE_CONFIG;
   const owed = (path) => {
     const d = makeRepo(JSON.parse(readFileSync(EXAMPLE, 'utf8')));
     try {

@@ -7,7 +7,7 @@
 //
 // Zero-dependency: Node's built-in test runner (`node --test`), Node >= 22.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -388,9 +388,13 @@ describe('ssdd-lint-ignore', () => {
   });
 });
 
-describe('the example hex-colour rule', () => {
-  const rule = JSON.parse(readFileSync(join(dirname(HOOK), '..', 'config.example.json'), 'utf8')).lint
-    .find((r) => r.name === 'no-hardcoded-hex-colors');
+// config.example.json is a sibling only in the SSDD source tree; an install
+// doesn't ship it.
+const EXAMPLE = join(dirname(HOOK), '..', 'config.example.json');
+describe('the example hex-colour rule', { skip: !existsSync(EXAMPLE) && 'source tree only' }, () => {
+  const rule = existsSync(EXAMPLE)
+    ? JSON.parse(readFileSync(EXAMPLE, 'utf8')).lint.find((r) => r.name === 'no-hardcoded-hex-colors')
+    : { pattern: '' };
   const re = new RegExp(rule.pattern);
   it('matches a colour in code', () => {
     for (const l of ['const c = "#fff";', "const c = '#abcdef';", 'color: #333,', 'border: "1px solid #ccc"', 'bg: "#ff000080"']) assert.ok(re.test(l), l);
