@@ -10,6 +10,14 @@ Versions follow semver, adapted to a framework that lives inside other repos:
 `bin/ssdd.mjs update` prints every entry between a repo's locked version and
 the target, so upgrade steps belong here and not only in commit messages.
 
+## [3.9.4] — 2026-12-02
+
+### Fixed
+- `/migrate`: a checklist item copied into a new criterion drops only its
+  head (list marker, checkbox, a leading ⬜/✅); its text keeps its bold, code
+  and links as written. "Word for word" alone let Hatedate's migration strip
+  inline bold.
+
 ## [3.9.3] — 2026-12-02
 
 The two deferred findings, before prizma's migration.
