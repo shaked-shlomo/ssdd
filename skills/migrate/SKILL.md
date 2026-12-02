@@ -93,7 +93,9 @@ with no items), once its Status is set:
   gauntlet), copy that checklist's items (one split across phases is still
   one list), in plan order and word for word, into a new `## Acceptance
   criteria` section just before its `## Verification` (else at the end), as
-  `- **AC1** — <the item's text>`. When no `## Verification` comes after the
+  `- **AC1** — <the item's text>`. The head (list marker, checkbox, a
+  leading ⬜/✅) goes; the text keeps its bold, code and links as written.
+  When no `## Verification` comes after the
   passages the entries will cite, add one at the end to hold them. The
   original list stays where it is. Then give entries as below.
 - **No such checklist:** leave it.
@@ -284,6 +286,7 @@ change.
 | Adding notes, later findings, reconciled counts | entries only: the plan is a record of then |
 | A Status the evidence doesn't support | the least-done word, the old text after "was:" |
 | Rewording or deleting an old plan line | re-prefix the head, add lines |
+| Stripping bold or code from a copied checklist item | drop only the head; the text stays as written |
 | Not saving the first report | the ticked IDs exist only there |
 | Rewriting a managed file as installed | skip it; `update` owns it |
 | Folding a long backlog row into one line | move it with its words |

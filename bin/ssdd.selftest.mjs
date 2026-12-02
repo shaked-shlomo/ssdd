@@ -909,7 +909,7 @@ describe('migrate skill', () => {
       'paths.plans', 'paths.specs', 'paths.ledgers', 'git grep',
       '## Status:', 'STATUS (date):', 'was: (no Status line)', 'no criteria', 'word for word',
       'Never write criteria of your own', 'split across phases', 'records the build',
-      'list of unfinished work', 'a summary line']) assert.ok(text.includes(s), s);
+      'list of unfinished work', 'a summary line', 'the text keeps its bold, code and links as written']) assert.ok(text.includes(s), s);
   });
 
   it('names the backlog procedure', () => {
