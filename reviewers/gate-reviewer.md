@@ -14,7 +14,7 @@ paste this route into `.ssdd/config.json` under `routing` and commit:
 
 ```json
 { "reviewer": "gate-reviewer",
-  "paths": ["^\\.ssdd/(config\\.json$|hooks/|reviewers/|process/)", "^\\.githooks/", "^\\.claude/(settings\\.json$|agents/|rules/)", "^\\.cursor/(hooks\\.json$|rules/)", "^(AGENTS|CLAUDE)\\.md$"],
+  "paths": ["^\\.ssdd/(config\\.json$|hooks/|reviewers/|process/)", "^\\.githooks/", "^\\.claude/(settings\\.json$|agents/|rules/)", "^\\.cursor/(hooks\\.json$|rules/)", "^\\.agents/hooks\\.json$", "^(AGENTS|CLAUDE)\\.md$"],
   "$comment": "The gate's own files: a commit that loosens the gate removes review from everything after it, and no other lens reads these." }
 ```
 
@@ -59,12 +59,13 @@ routed narrower than the code it covers, an `extraRules` entry dropped or
 its pattern narrowed. An obsolete key that `status` names (ignored) is
 harmless.
 
-**3. Hook wiring.** `.claude/settings.json`, `.cursor/hooks.json` and
-`.githooks/pre-commit`: an SSDD hook entry removed (other than those
-`status` lists under "hook entries the template dropped (safe to
-remove)"), a `matcher` narrowed (e.g. `Bash` no longer matched),
-`failClosed` dropped in Cursor, a pre-commit step deleted or made
-non-fatal (`|| status=1` turned into `|| true`).
+**3. Hook wiring.** `.claude/settings.json`, `.cursor/hooks.json`,
+`.agents/hooks.json` and `.githooks/pre-commit`: an SSDD hook entry
+removed (other than those `status` lists under "hook entries the
+template dropped (safe to remove)"), a `matcher` narrowed (e.g. `Bash`
+no longer matched), `failClosed` dropped in Cursor, an `ssdd-*` entry in
+`.agents/hooks.json` set `"enabled": false`, a pre-commit step deleted
+or made non-fatal (`|| status=1` turned into `|| true`).
 
 **4. Hook scripts (`.ssdd/hooks/*.mjs`).** A new path that exits 0 on an
 error (a `catch` that allows), a deny turned into a warning, a bypass

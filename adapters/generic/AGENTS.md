@@ -29,9 +29,9 @@ Reviews happen at the gate and in the final whole-plan review; don't start
 others unless asked. Stage files by path. No `--no-verify`/`-n`, force-push
 or `core.hooksPath` changes; amend only an unpushed commit.
 
-Reviewers are `.ssdd/reviewers/*.md`: subagents of the same name (Claude Code's
-`.claude/agents/` links to them), or checklists where there are none. Skills
-live in `.agents/skills/` (`.claude/skills/` holds symlinks).
+Reviewers are `.ssdd/reviewers/*.md`: subagents of the same name where the
+harness has them (Claude Code links them), else a subagent briefed with the
+file, or a checklist. Skills live in `.agents/skills/`.
 
 ## Gotchas
 

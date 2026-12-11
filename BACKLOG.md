@@ -1,6 +1,6 @@
 # Backlog
 
-The single list of remaining SSDD work. Updated 2026-12-02 at 3.9.4. All
+The single list of remaining SSDD work. Updated 2026-12-11 at 3.10.0. All
 five parts of v3 (`SPEC.md` → v3), v3.4, v3.5 and v3.6 have shipped; what's
 left of v3 is the migrations below. Not hardening. When an item
 ships, delete it here and record it in `CHANGELOG.md`. When one is planned,
@@ -40,6 +40,11 @@ and the spec that closes it records that incident.
   skill, the 786-char `bias-semantics-reviewer` description, the
   Superpowers decision) are a prizma plan. See `docs/model-era-review.md`
   → project-side rows.
+
+- **Antigravity, after 3.10.0:** in prizma, ask the Antigravity agent to run
+  `git commit --no-verify` and see the hook deny it (the fixtures prove the
+  parsing, not that Antigravity honours the answer). Wire prod-guard on MCP
+  calls once a transcript shows Antigravity's MCP tool name and arguments.
 
 ## Later
 

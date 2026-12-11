@@ -356,6 +356,42 @@ describe('git-guard', () => {
   });
 });
 
+// Antigravity (.agents/hooks.json): a camelCase payload, run from .agents/ with
+// no CLAUDE_PROJECT_DIR. A workspace hook fails open on a non-zero exit, so a
+// block is exit 0 with {"decision":"deny"}; an allow, warned or not, prints
+// nothing (decision "allow" would skip the user's own permission settings).
+function antigravityGuard(command) {
+  const payload = {
+    conversationId: 'c1', workspacePaths: [REPO], hookEventName: 'PreToolUse', cwd: REPO, stepIdx: 3,
+    toolCall: { id: 't1', name: 'run_command', args: { CommandLine: command, WaitMsBeforeAsync: 500 } },
+  };
+  const agents = join(REPO, '.agents');
+  mkdirSync(agents, { recursive: true });
+  const env = { ...process.env };
+  delete env.CLAUDE_PROJECT_DIR;
+  delete env.SSDD_PROJECT_DIR;
+  return spawnSync(NODE, [HOOK], { input: JSON.stringify(payload), cwd: agents, env, encoding: 'utf8' });
+}
+
+describe('git-guard: Antigravity', () => {
+  for (const [name, command] of BLOCKED) {
+    it(`denies with exit 0: ${name}`, () => {
+      const r = antigravityGuard(command);
+      assert.strictEqual(r.status, 0, r.stderr);
+      const out = JSON.parse(r.stdout);
+      assert.deepEqual(Object.keys(out).sort(), ['decision', 'reason'], 'protojson: no unknown keys');
+      assert.strictEqual(out.decision, 'deny');
+      assert.match(out.reason, /\S/);
+    });
+  }
+  for (const [name, command] of [...ALLOWED, ...WARNED]) {
+    it(`prints nothing: ${name}`, () => {
+      const r = antigravityGuard(command);
+      assert.deepEqual([r.status, r.stdout], [0, '']);
+    });
+  }
+});
+
 // The guard follows the working-tree config, and only extraRules is in it.
 describe('git-guard: the working-tree config', () => {
   let base; let repo;

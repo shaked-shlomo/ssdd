@@ -10,6 +10,44 @@ Versions follow semver, adapted to a framework that lives inside other repos:
 `bin/ssdd.mjs update` prints every entry between a repo's locked version and
 the target, so upgrade steps belong here and not only in commit messages.
 
+## [3.10.0] — 2026-12-11
+
+An Antigravity adapter, and every adapter by default.
+
+### Added
+- **`antigravity` adapter.** It manages `.agents/hooks.json`: the work-state
+  view at session start, and git-guard and prod-guard before each
+  `run_command`. Antigravity already loads `AGENTS.md` and `.agents/skills/`,
+  and the git pre-commit is the gate there too.
+  - Under Antigravity the guards exit 0 and answer
+    `{"decision":"deny"|"force_ask","reason"}`, since a workspace hook fails
+    open on any non-zero exit. An allow prints nothing.
+  - Not wired, and why: [adapters/antigravity/README.md](adapters/antigravity/README.md#not-wired-and-why)
+    (git-guard's warnings, the lint at edit time, prod-guard on MCP calls,
+    reviewer subagents).
+- `status` names a harness adapter the lock lacks, with the `update …
+  --adapters …` command that adds it.
+
+### Changed
+- **`install` defaults to every harness adapter**
+  (`claude-code,cursor,antigravity`), not `generic`. Each adapter's files sit
+  unused under the other harnesses.
+  - A harness whose hook file (`.cursor/hooks.json`, `.agents/hooks.json`)
+    is already the project's own is left out and named, not overwritten.
+  - `adopt` defaults to the harnesses whose wiring the repo already has.
+  - `update` keeps the lock's list, and `generic` still means no harness
+    wiring.
+- The shared layer no longer reads as Claude-only: `AGENTS.md`'s reviewer
+  line, `/new-reviewer` step 3 and `/cleanup`'s harness review name what to
+  do in each harness. `gate-reviewer` covers `.agents/hooks.json`.
+
+### Upgrade
+- To add Antigravity's hooks to an installed repo, run
+  `update <repo> --adapters claude-code,cursor,antigravity` (list what the
+  repo already has, plus `antigravity`), then commit `.agents/hooks.json`.
+- A repo routing `gate-reviewer`: add `"^\\.agents/hooks\\.json$"` to its
+  paths (snippet in `reviewers/gate-reviewer.md`).
+
 ## [3.9.4] — 2026-12-02
 
 ### Fixed

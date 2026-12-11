@@ -6,7 +6,12 @@
 //   ssdd.mjs adopt   <target> --base <ref> [--to <ref>] [--adapters <a,b>]
 //   ssdd.mjs status  <target> [--skills]
 //
-// adapters: comma-separated claude-code, cursor, generic (default: generic).
+// adapters: comma-separated claude-code, cursor, antigravity, generic. install
+// defaults to every harness adapter (each one's files are inert under another
+// harness), leaving out one whose hook file is already the project's own;
+// adopt defaults to the ones whose wiring the repo has; update keeps the
+// lock's list; generic alone wires no harness (AGENTS.md is seeded either way). `status` names a harness adapter
+// the lock lacks.
 // packs: knowledge for one stack (packs/<name>/, e.g. supabase), installed as
 // managed files in .ssdd/packs/<name>/, except its reviewers/*.md, which join
 // the framework's in .ssdd/reviewers/ (and its routes.json suggests their
@@ -53,7 +58,8 @@ const LOCK = '.ssdd/ssdd.lock.json';
 // anything else is the project's.
 const SP_GITIGNORE = '.superpowers/sdd/.gitignore';
 const isSuperpowersDefault = (buf) => buf !== null && buf.toString('utf8').trim() === '*';
-const ADAPTERS = ['claude-code', 'cursor', 'generic'];
+const HARNESS_ADAPTERS = ['claude-code', 'cursor', 'antigravity'];
+const ADAPTERS = [...HARNESS_ADAPTERS, 'generic'];
 // Source paths that moved between versions: [current prefix, older prefix].
 // Used only to find a pre-lock install's base copy (`adopt`).
 const LEGACY_SOURCES = [['skills/', 'adapters/claude-code/skills/']];
@@ -78,7 +84,7 @@ const SRC = resolve(opt.source || process.env.SSDD_SOURCE || join(dirname(fileUR
 
 function die(msg) { console.error(`ssdd: ${msg}`); process.exit(2); }
 function usage() {
-  die('usage: ssdd.mjs install <target> [adapters] [--ref <ref>] [--packs a,b|none] [--with a,b|none] | update <target> [--to <ref>] ' +
+  die('usage: ssdd.mjs install <target> [adapters (default: claude-code,cursor,antigravity)] [--ref <ref>] [--packs a,b|none] [--with a,b|none] | update <target> [--to <ref>] ' +
       '[--adapters a,b] [--packs a,b|none] [--with a,b|none] [--force] | adopt <target> --base <ref> [--to <ref>] [--adapters a,b] | status <target> [--skills]');
 }
 
@@ -150,8 +156,19 @@ function cmpVersion(a, b) {
   return 0;
 }
 
+// Each harness adapter's own hook file (claude-code's is seeded, so it never
+// clashes with a project's).
+const HOOK_FILES = { cursor: ['.cursor/hooks.json', 'adapters/cursor/hooks.json'], antigravity: ['.agents/hooks.json', 'adapters/antigravity/hooks.json'] };
+// The harness adapters whose wiring a pre-lock install already has (adopt's
+// default): a lock must not claim files the repo never got.
+function adaptersIn(target) {
+  const has = (f) => existsSync(join(target, f));
+  const found = HARNESS_ADAPTERS.filter((a) => (a === 'claude-code' ? has('.claude/settings.json') || has('.claude/agents') : has(HOOK_FILES[a][0])));
+  return found.length ? found : ['generic'];
+}
+
 function parseAdapters(s, fallback) {
-  const list = (s ?? fallback ?? 'generic').toString().split(',').map((x) => x.trim()).filter(Boolean);
+  const list = (s ?? fallback ?? HARNESS_ADAPTERS.join(',')).toString().split(',').map((x) => x.trim()).filter(Boolean);
   for (const a of list) if (!ADAPTERS.includes(a)) die(`unknown adapter: ${a} (${ADAPTERS.join('|')})`);
   return list;
 }
@@ -257,6 +274,7 @@ function plan(tree, adapters, packs = [], parts = []) {
     add(managed, '.cursor/hooks.json', 'adapters/cursor/hooks.json');
     add(managed, '.cursor/rules/ssdd.mdc', 'adapters/cursor/rules/ssdd.mdc');
   }
+  if (adapters.includes('antigravity')) add(managed, '.agents/hooks.json', 'adapters/antigravity/hooks.json');
   for (const [t, s] of Object.entries(managed)) {
     const part = partOf(s);
     if (part && !parts.includes(part)) delete managed[t];
@@ -445,7 +463,8 @@ function nextSteps(target, adapters, armed, packs = [], parts = [], managed = {}
 
 // ── install ──────────────────────────────────────────────────────────────────
 async function install(target) {
-  const adapters = parseAdapters(opt.adapters ?? pos[1]);
+  const named = opt.adapters ?? pos[1];
+  let adapters = parseAdapters(named);
   const existing = readLock(target);
   if (existing) die(`already installed (v${existing.ssdd}); use: update ${target}`);
   const { ref, commit } = resolveRef(opt.ref);
@@ -454,6 +473,19 @@ async function install(target) {
   const detected = opt.packs === undefined ? await detectPacks(tree, target) : null;
   const packs = detected ? detected.map((d) => d.name) : parsePacks(opt.packs, tree);
   const parts = 'with' in opt ? parseWith(opt.with) : [];
+  // By default, a harness whose hook file is already the project's own is
+  // left out (and said so), rather than stopping the install or, with
+  // --force, overwriting it: the harness reads only that file.
+  const skipped = [];
+  if (named === undefined) {
+    adapters = adapters.filter((a) => {
+      const [t, s] = HOOK_FILES[a] ?? [];
+      const own = t && existsSync(join(target, t)) && existsSync(join(tree, s)) && !same(read(join(target, t)), read(join(tree, s)));
+      if (own) skipped.push(`skipped   adapter ${a}: ${t} is the project's own — merge ${s} from the SSDD checkout into it by hand`);
+      return !own;
+    });
+    if (!adapters.length) adapters = ['generic'];
+  }
   const p = plan(tree, adapters, packs, parts);
   const clash = Object.entries(p.managed)
     .filter(([t, s]) => existsSync(join(target, t)) && !same(read(join(target, t)), read(join(tree, s))))
@@ -470,6 +502,7 @@ async function install(target) {
     ? `  packs: ${detected.length ? detected.map((d) => `${d.name} (${d.evidence})`).join(', ') : 'none detected'}`
     : `  packs: ${packs.join(', ') || 'none'} (--packs)`);
   console.log(`  with: ${parts.join(', ') || 'none'}`);
+  for (const l of skipped) log(l);
   for (const [t, s] of Object.entries(p.managed)) writeFile(join(target, t), readFileSync(join(tree, s)), join(tree, s));
   log(`wrote     ${Object.keys(p.managed).length} framework file(s)`);
   for (const [t, s] of Object.entries(p.seeded)) seedOne(target, t, tree, s, log);
@@ -680,7 +713,7 @@ function update(target) {
 function adopt(target) {
   if (!opt.base) die('adopt needs --base <ref> — the ssdd version the existing files came from');
   if (readLock(target)) die(`${target} already has ${LOCK}; use update`);
-  const adapters = parseAdapters(opt.adapters ?? pos[1]);
+  const adapters = parseAdapters(opt.adapters ?? pos[1], adaptersIn(target).join(','));
   const { ref, commit } = resolveRef(opt.base);
   const baseTree = exportTree(commit);
   const head = resolveRef(opt.to);
@@ -866,6 +899,15 @@ function gateWarnings(target) {
   }
 }
 
+// A harness adapter the lock lacks: that harness gets AGENTS.md, the skills
+// and the git gate, but none of its hooks.
+function missingAdapters(target, lock) {
+  const missing = HARNESS_ADAPTERS.filter((a) => !lock.adapters.includes(a));
+  if (!missing.length) return [];
+  return [`NOTE: no hooks for ${missing.join(', ')} (adapters: ${lock.adapters.join(',')}) — to add them, run: ` +
+    `node ${join(SRC, 'bin/ssdd.mjs')} update '${target}' --adapters ${HARNESS_ADAPTERS.join(',')}`];
+}
+
 // ── status ───────────────────────────────────────────────────────────────────
 async function status(target) {
   const lock = readLock(target);
@@ -903,7 +945,7 @@ async function status(target) {
     }
   }
   gateWarnings(target);
-  for (const l of [...obsoleteLines(target), ...missingRoutes(target, installed)]) console.log(l);
+  for (const l of [...obsoleteLines(target), ...missingRoutes(target, installed), ...missingAdapters(target, lock)]) console.log(l);
   if (lock.adapters.includes('claude-code')) {
     // The template at the lock's commit; a commit this source lacks can't be compared.
     if (tryGit(SRC, 'rev-parse', '--verify', `${lock.commit}^{commit}`)) {

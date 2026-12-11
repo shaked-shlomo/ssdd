@@ -16,7 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-339933" alt="node >= 22">
   <img src="https://img.shields.io/badge/dependencies-0-blue" alt="zero dependencies">
-  <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20·%20Cursor%20·%20Codex-7C5CFF" alt="works with Claude Code, Cursor, Codex">
+  <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20·%20Cursor%20·%20Antigravity%20·%20Codex-7C5CFF" alt="works with Claude Code, Cursor, Antigravity, Codex">
 </p>
 
 ---
@@ -36,7 +36,7 @@ with ~50 shipped plans and packages what made that project reliable:
 - **Docs move with the code.** Architecture maps and checklists update in the
   same commit as the change that invalidated them.
 
-It works **whatever drives the work**: Claude Code, Cursor, Codex, or a human
+It works **whatever drives the work**: Claude Code, Cursor, Antigravity, Codex, or a human
 in a terminal. The process and reviewers are plain markdown; the enforcement
 is zero-dependency Node scripts, with the review gate in git's pre-commit and
 earlier checks in agent harnesses.
@@ -80,7 +80,7 @@ Requires Node ≥ 22 and git. Nothing to `npm install`.
 
 ```bash
 git clone https://github.com/shaked-shlomo/ssdd ~/ssdd
-node ~/ssdd/bin/ssdd.mjs install /path/to/project claude-code,cursor
+node ~/ssdd/bin/ssdd.mjs install /path/to/project   # wires Claude Code, Cursor and Antigravity
 ```
 
 Optional parts install only when named (`--with drift-audit`, `--with

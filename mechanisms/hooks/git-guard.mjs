@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// SSDD git guard — Claude Code PreToolUse(Bash) and Cursor beforeShellExecution
-// (.cursor/hooks.json). The git pre-commit is the review gate; this hook only
+// SSDD git guard — Claude Code PreToolUse(Bash), Cursor beforeShellExecution
+// (.cursor/hooks.json) and Antigravity PreToolUse(run_command)
+// (.agents/hooks.json). The git pre-commit is the review gate; this hook only
 // keeps the agent from switching it off, and says so when a command is risky.
 //
 // Two blocks (each denies, exit 2):
@@ -19,8 +20,9 @@
 //
 // A warning reaches the agent as hookSpecificOutput.additionalContext on Claude
 // Code (it never sees stderr from a hook that exits 0) and as agent_message on
-// a Cursor allow (undocumented there: best effort). A plain allow prints
-// nothing on Claude Code.
+// a Cursor allow (undocumented there: best effort). Antigravity has no channel
+// for it on an allow, so there it isn't shown. A plain allow prints nothing on
+// Claude Code or Antigravity.
 //
 // Global options between `git` and the subcommand (`-C <p>`, `-c k=v`,
 // `--git-dir=…`) are skipped, and each rule's flag scan stops at the end of its
@@ -31,7 +33,7 @@
 // the pre-commit layer is the backstop. Grammar: git-cmd.mjs.
 // Read-only; never mutates.
 import { readFileSync } from 'node:fs';
-import { hookCommand, hookHarness, hookPermissionBody, parseHookStdin, resolveHookRepo } from './stdin-payload.mjs';
+import { hookCommand, hookDecisionBody, hookHarness, hookPermissionBody, parseHookStdin, resolveHookRepo } from './stdin-payload.mjs';
 import { cluster, collapseGlobalFlags, gitRule, skeleton, splitCommands, stripHeredocs } from './git-cmd.mjs';
 import { loadSsddConfig } from './ssdd-config.mjs';
 
@@ -41,9 +43,16 @@ const cmd = hookCommand(payload);
 // Cursor's failClosed needs a permission body every time. Claude Code acts on
 // the exit code (2 = block, stderr to the agent), so an allow prints nothing,
 // unless it carries a warning: that goes out as additionalContext, the only
-// output of an allowed PreToolUse call the model sees.
+// output of an allowed PreToolUse call the model sees. Antigravity reads only
+// stdout and fails open on any non-zero exit: a block is decision "deny" with
+// exit 0, and an allow prints nothing.
 function finish(code, permission, extra = {}) {
-  const claude = hookHarness(payload) === 'claude';
+  const harness = hookHarness(payload);
+  if (harness === 'antigravity') {
+    if (permission !== 'allow') process.stdout.write(JSON.stringify(hookDecisionBody('deny', extra.agentMessage)) + '\n');
+    process.exit(0);
+  }
+  const claude = harness === 'claude';
   if (claude && permission === 'allow' && extra.agentMessage) {
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: extra.agentMessage } }) + '\n');
   } else if (permission !== 'allow' || !claude) {

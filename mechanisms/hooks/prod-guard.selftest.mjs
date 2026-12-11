@@ -78,10 +78,20 @@ const claudeMcp = (repo, tool, input = {}) =>
 const cursorMcp = (repo, tool, input, server = 'x') =>
   run(repo, { hook_event_name: 'beforeMCPExecution', tool_name: tool, tool_input: input, mcp_server_name: server, workspace_roots: [repo] });
 
-// The verdict either harness printed: 'allow' | 'ask' | 'deny', and the reason.
+const antigravity = (repo, command) => run(repo, {
+  conversationId: 'c1', workspacePaths: [repo], hookEventName: 'PreToolUse', cwd: repo, stepIdx: 1,
+  toolCall: { id: 't1', name: 'run_command', args: { CommandLine: command } },
+});
+
+// The verdict any harness printed: 'allow' | 'ask' | 'deny', and the reason.
+// Antigravity's force_ask reads as 'ask'.
 function verdict(r) {
   assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
   if (r.out === null) return { decision: 'allow', reason: '' };
+  if (r.out.decision) {
+    assert.deepEqual(Object.keys(r.out).sort(), ['decision', 'reason'], 'Antigravity gets its own shape only');
+    return { decision: r.out.decision === 'force_ask' ? 'ask' : r.out.decision, reason: r.out.reason, raw: r.out.decision };
+  }
   if (r.out.hookSpecificOutput) {
     assert.equal(r.out.hookSpecificOutput.hookEventName, 'PreToolUse');
     assert.equal(r.out.permission, undefined, 'Claude Code gets its own shape only');
@@ -110,6 +120,18 @@ describe('prod-guard', () => {
     assert.equal(r.out.user_message, r.out.agent_message);
     assert.match(v.reason, /^\[ssdd-prod-guard\] prodwrite x writes to production outside the merge path/);
     assert.match(v.reason, /Cursor can't ask, so this is refused: the owner runs it in their own terminal\.$/);
+  });
+
+  it('Antigravity: force_ask on a pack ask, deny on a deny rule, nothing on an allow', () => {
+    const repo = layout();
+    const a = verdict(antigravity(repo, 'prodwrite x 2>&1 | tail -5'));
+    assert.deepEqual(a, { decision: 'ask', reason: ASK_CLAUDE, raw: 'force_ask' });
+    const none = antigravity(repo, 'ls');
+    assert.deepEqual([none.status, none.stdout], [0, '']);
+    const rules = layout({ config: { productionGuard: { extraRules: [{ match: String.raw`\bvercel\b.*--prod\b`, decision: 'deny', reason: 'deploys go through the merge' }] } } });
+    const d = verdict(antigravity(rules, 'npx vercel deploy --prod'));
+    assert.equal(d.raw, 'deny');
+    assert.match(d.reason, /deploys go through the merge/);
   });
 
   it('a call no pack claims passes', () => {
