@@ -1,6 +1,8 @@
-// Shared stdin parse for Claude Code PreToolUse/PostToolUse and Cursor hooks.
-// Cursor payloads put `command` / `file_path` at the top level and may prefix
-// JSON with a UTF-8 BOM (Windows pipe). Claude puts them under `tool_input`.
+// Shared stdin parse for Claude Code PreToolUse/PostToolUse, Cursor and
+// Antigravity hooks. Cursor payloads put `command` / `file_path` at the top
+// level and may prefix JSON with a UTF-8 BOM (Windows pipe). Claude puts them
+// under `tool_input`. Antigravity is camelCase: `toolCall.args.CommandLine`
+// (run_command) and `toolCall.args.Path` (edit_file, write_file).
 export function parseHookStdin(raw) {
   try {
     return JSON.parse(String(raw).replace(/^\uFEFF/, ''));
@@ -10,28 +12,32 @@ export function parseHookStdin(raw) {
 }
 
 export function hookCommand(payload) {
-  return payload?.tool_input?.command ?? payload?.command ?? '';
+  return payload?.tool_input?.command ?? payload?.command ?? payload?.toolCall?.args?.CommandLine ?? '';
 }
 
 export function hookFilePath(payload) {
-  return payload?.tool_input?.file_path ?? payload?.file_path ?? '';
+  return payload?.tool_input?.file_path ?? payload?.file_path ?? payload?.toolCall?.args?.Path ?? '';
 }
 
 // Claude Code sets CLAUDE_PROJECT_DIR and must keep winning. Cursor
 // beforeShellExecution does not; it puts the shell directory on `cwd`
-// (workspace_roots as fallback). Prefer env, then those, then process.cwd().
+// (workspace_roots as fallback); Antigravity has `cwd` and `workspacePaths`.
+// Prefer env, then those, then process.cwd().
 export function resolveHookRepo(payload) {
   return process.env.CLAUDE_PROJECT_DIR
     || process.env.SSDD_PROJECT_DIR
     || payload?.cwd
     || payload?.workspace_roots?.[0]
+    || payload?.workspacePaths?.[0]
     || process.cwd();
 }
 
-// Which harness sent the payload. Claude Code names the event PreToolUse or
+// Which harness sent the payload. Antigravity's keys are camelCase
+// (hookEventName, toolCall). Claude Code names the event PreToolUse or
 // PostToolUse; Cursor names its own (beforeShellExecution, afterFileEdit, …).
 // Without a name, Claude Code is the one that nests tool_input as an object.
 export function hookHarness(payload) {
+  if (payload?.hookEventName != null || (payload?.toolCall !== null && typeof payload?.toolCall === 'object')) return 'antigravity';
   const event = payload?.hook_event_name;
   if (event === 'PreToolUse' || event === 'PostToolUse') return 'claude';
   if (event) return 'cursor';
@@ -69,4 +75,12 @@ export function hookPermissionBody(permission, extra = {}) {
   if (body.agentMessage != null) body.agent_message ??= body.agentMessage;
   if (body.userMessage != null) body.user_message ??= body.userMessage;
   return body;
+}
+
+// Antigravity's PreToolUse answer. A workspace hook fails open on a non-zero
+// exit or output it can't parse, so a block exits 0 with decision "deny".
+// decision: deny | ask | force_ask (never "allow": that would approve the call
+// past the user's own permission settings; an allow prints nothing).
+export function hookDecisionBody(decision, reason) {
+  return { decision, reason };
 }

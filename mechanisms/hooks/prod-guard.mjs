@@ -2,8 +2,9 @@
 // SSDD production guard — production changes go one sanctioned way (the
 // project's writePath, by default migrations on merge to main). Anything else
 // that would change production asks a person first, with an accurate reason;
-// reads don't ask. Runs on Claude Code PreToolUse (Bash and mcp__.*) and on
-// Cursor beforeShellExecution / beforeMCPExecution (.cursor/hooks.json).
+// reads don't ask. Runs on Claude Code PreToolUse (Bash and mcp__.*), on
+// Cursor beforeShellExecution / beforeMCPExecution (.cursor/hooks.json) and on
+// Antigravity PreToolUse run_command (.agents/hooks.json).
 //
 // What it judges:
 //   - each simple command of a Bash call (shell-view.mjs: nested ones too —
@@ -32,6 +33,8 @@
 // user's own permission rules). Cursor gets {"permission": …} every time, and
 // an ask becomes deny: Cursor's hooks don't enforce ask (SPEC v3 Part 4,
 // Clarify 28), so the owner runs the command in their own terminal.
+// Antigravity gets {"decision": "force_ask"|"deny", reason} with exit 0, and
+// nothing on an allow; force_ask, so one "Always allow" can't silence it.
 //
 // Failing closed (a PreToolUse hook that throws exits 1, which Claude Code
 // reads as allow): a config that can't be read, or a bad productionGuard,
@@ -39,12 +42,14 @@
 // bad options asks on the calls it would judge; a guard error asks when the
 // call names a marker a pack or rule claims, and allows otherwise (a bug
 // mustn't ask on every `ls`); an unreadable payload is refused with exit 2,
-// which both harnesses read as a block. Read-only; never mutates.
+// which Claude Code and Cursor read as a block. Antigravity would read it as
+// an allow (it fails open), but it always sends JSON, and garbage on stdin
+// names no harness. Read-only; never mutates.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  hookCommand, hookHarness, hookMcpCall, hookPermissionBody, parseHookStdin, resolveHookRepo,
+  hookCommand, hookDecisionBody, hookHarness, hookMcpCall, hookPermissionBody, parseHookStdin, resolveHookRepo,
 } from './stdin-payload.mjs';
 import { DEFAULT_WRITE_PATH, loadSsddConfig } from './ssdd-config.mjs';
 import { shellCommands } from './shell-view.mjs';
@@ -73,7 +78,10 @@ function emit(harness, verdicts, writePath) {
   }
   const texts = [...new Set(verdicts.filter((v) => v.decision === decision).map((v) => reasonText(v, writePath)))];
   const reason = PREFIX + texts.slice(0, 3).join(' ') + (texts.length > 3 ? ` (+${texts.length - 3} more)` : '');
-  if (harness === 'claude') {
+  if (harness === 'antigravity') {
+    const suffix = decision === 'ask' ? " Approve only if the owner OK'd it." : '';
+    write(hookDecisionBody(decision === 'ask' ? 'force_ask' : 'deny', reason + suffix));
+  } else if (harness === 'claude') {
     const suffix = decision === 'ask' ? " Approve only if the owner OK'd it." : '';
     write({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: reason + suffix } });
   } else {

@@ -51,6 +51,7 @@ lens. Ask which to create.
 2. Add the route to `.ssdd/config.json` with a `$comment` saying why: the
    class and its evidence. Confirm its match count with `coverage.mjs`.
 3. Claude Code: `ln -s ../../.ssdd/reviewers/<name>-reviewer.md .claude/agents/<name>-reviewer.md`.
-   Cursor needs nothing; the Task tool uses the name.
+   Cursor needs nothing; the Task tool uses the name. Antigravity needs nothing:
+   a subagent gets the file as its brief, or it runs as a checklist.
 4. Tell the user: once the route is staged, the gate requires this reviewer
    on those paths, starting with the commit that adds it.

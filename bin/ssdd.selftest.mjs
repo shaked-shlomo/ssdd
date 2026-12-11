@@ -79,6 +79,7 @@ function buildSource() {
   put(src, 'skills/new-plan/SKILL.md', edit(lines(6, 'skill'), 6, 'skill 6 UPSTREAM'));
   put(src, 'mechanisms/config.example.json', '{\n  "routing": [],\n  "reviewGate": { "maxRoutedFiles": 10 }\n}\n');
   put(src, 'process/templates/backlog-template.md', '# Backlog\n');
+  put(src, 'adapters/antigravity/hooks.json', '{}\n');
   put(src, 'VERSION', '2.0.0\n');
   put(src, 'CHANGELOG.md', '# Changelog\n\n## [2.0.0]\n\n- per-file stamps\n\n## [1.1.0]\n\n- moved skills\n');
   commitAll(src, 'v2.0.0');
@@ -341,6 +342,62 @@ describe('status', () => {
     r = ssdd('status', tgt);
     assert.equal(r.code, 1);
     assert.match(r.out, /UNRESOLVED CONFLICT MARKERS/);
+  });
+});
+
+describe('every adapter by default', () => {
+  it('install with no adapter argument wires all three harnesses', () => {
+    const r = ssdd('install', tgt);
+    assert.equal(r.code, 0, r.out);
+    const lock = JSON.parse(get('.ssdd/ssdd.lock.json'));
+    assert.deepEqual(lock.adapters, ['claude-code', 'cursor', 'antigravity']);
+    assert.equal(lock.managed['.agents/hooks.json'].src, 'adapters/antigravity/hooks.json');
+    assert.ok(lock.managed['.cursor/hooks.json']);
+    assert.ok(lock.seeded['.claude/settings.json']);
+    assert.equal(get('.agents/hooks.json'), '{}\n');
+  });
+
+  it('generic alone wires no harness, and update keeps the lock\'s list', () => {
+    assert.equal(ssdd('install', tgt, 'generic', '--ref', 'v1.1.0').code, 0);
+    assert.ok(!existsSync(join(tgt, '.cursor/hooks.json')));
+    assert.ok(!existsSync(join(tgt, '.claude/settings.json')));
+    commitAll(tgt, 'ssdd');
+    assert.equal(ssdd('update', tgt).code, 0);
+    assert.deepEqual(JSON.parse(get('.ssdd/ssdd.lock.json')).adapters, ['generic']);
+    assert.ok(!existsSync(join(tgt, '.agents/hooks.json')));
+  });
+
+  it("a harness hook file that is the project's own leaves that adapter out, untouched", () => {
+    put(tgt, '.agents/hooks.json', '{"mine":{"Stop":[]}}\n');
+    commitAll(tgt, 'own antigravity hooks');
+    const r = ssdd('install', tgt);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /skipped {3}adapter antigravity: \.agents\/hooks\.json is the project's own/);
+    assert.deepEqual(JSON.parse(get('.ssdd/ssdd.lock.json')).adapters, ['claude-code', 'cursor']);
+    assert.equal(get('.agents/hooks.json'), '{"mine":{"Stop":[]}}\n');
+    // Named explicitly, the old clash check still stops it.
+    rmSync(join(tgt, '.ssdd/ssdd.lock.json'));
+    assert.notEqual(ssdd('install', tgt, 'antigravity').code, 0);
+  });
+
+  it('adopt defaults to the harness adapters whose wiring the repo has', () => {
+    assert.equal(ssdd('install', tgt, 'claude-code', '--ref', 'v1.1.0').code, 0);
+    rmSync(join(tgt, '.ssdd/ssdd.lock.json'));
+    commitAll(tgt, 'pre-lock');
+    const r = ssdd('adopt', tgt, '--base', 'v1.1.0');
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(JSON.parse(get('.ssdd/ssdd.lock.json')).adapters, ['claude-code']);
+  });
+
+  it('status names a missing harness adapter with the command that adds it', () => {
+    assert.equal(ssdd('install', tgt, 'claude-code,cursor').code, 0);
+    let r = ssdd('status', tgt);
+    assert.match(r.out, /NOTE: no hooks for antigravity \(adapters: claude-code,cursor\) — to add them, run: .*update '[^']+' --adapters claude-code,cursor,antigravity$/m);
+    commitAll(tgt, 'ssdd');
+    assert.equal(ssdd('update', tgt, '--adapters', 'claude-code,cursor,antigravity').code, 0);
+    assert.equal(get('.agents/hooks.json'), '{}\n');
+    r = ssdd('status', tgt);
+    assert.doesNotMatch(r.out, /no hooks for/);
   });
 });
 
@@ -772,6 +829,18 @@ describe('session-start wiring in the adapter templates', () => {
     const guarded = claude.filter((g) => g.hooks.some((h) => h.command.includes('git-guard.mjs'))).map((g) => g.matcher);
     assert.deepEqual(guarded, ['Bash']);
     assert.ok(!claude.some((g) => /Edit|Write|NotebookEdit/.test(g.matcher ?? '')), 'no PreToolUse matcher on the edit tools');
+  });
+
+  it('the Antigravity template: named ssdd-* hooks, run from .agents/, guards on run_command', () => {
+    const hooks = JSON.parse(readFileSync(join(ADAPTERS, 'antigravity', 'hooks.json'), 'utf8'));
+    assert.deepEqual(Object.keys(hooks), ['ssdd-work-state', 'ssdd-git-guard', 'ssdd-prod-guard']);
+    assert.deepEqual(hooks['ssdd-work-state'].SessionStart,
+      [{ type: 'command', command: 'node ../.ssdd/hooks/work-state.mjs --session-start=antigravity' }]);
+    for (const [name, script] of [['ssdd-git-guard', 'git-guard'], ['ssdd-prod-guard', 'prod-guard']]) {
+      assert.deepEqual(hooks[name].PreToolUse,
+        [{ matcher: 'run_command', hooks: [{ type: 'command', command: `node ../.ssdd/hooks/${script}.mjs` }] }]);
+    }
+    assert.doesNotMatch(JSON.stringify(hooks), /review-gate|convention-lint/);
   });
 
   it('ssdd.mdc and the AGENTS template carry the run-the-script line', () => {

@@ -441,7 +441,7 @@ describe('session start', () => {
   it('no config prints nothing', () => {
     git('rm', '-q', '.ssdd/config.json');
     commitAll('no config');
-    assert.deepEqual([run(['--session-start']).out, run(['--session-start=cursor']).out], ['', '']);
+    assert.deepEqual(['', '=cursor', '=antigravity'].map((h) => run([`--session-start${h}`]).out), ['', '', '']);
   });
 
   it('several stale IN PROGRESS plans share one line', () => {
@@ -499,6 +499,17 @@ describe('session start', () => {
     const { code, out } = run(['--session-start=cursor']);
     assert.equal(code, 0);
     assert.match(JSON.parse(out).additional_context, /^SSDD · 1 open plan\b/);
+  });
+
+  it('session-start=antigravity prints injectSteps JSON, from .agents/ too', () => {
+    put('.ssdd/plans/01-a.md', planText({ status: 'DRAFT' }));
+    commitAll('a');
+    mkdirSync(join(dir, '.agents'), { recursive: true });
+    const { code, out } = run(['--session-start=antigravity'], { cwd: join(dir, '.agents') });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(out);
+    assert.deepEqual(Object.keys(parsed), ['injectSteps']);
+    assert.match(parsed.injectSteps[0].systemMessage.systemMessage, /^SSDD · 1 open plan\b/);
   });
 
   it('reads the project from CLAUDE_PROJECT_DIR, not the cwd', () => {

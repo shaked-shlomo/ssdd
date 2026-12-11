@@ -61,18 +61,23 @@ stops naming it.
 | **Process** | [`process/`](../process/) | The lifecycle, principles, and plan / spec / ledger / handover / backlog templates. Pure markdown. |
 | **Reviewers** | [`reviewers/`](../reviewers/) | Self-contained review checklists an agent *or a human* runs against a diff: security, performance, resilience, docs-sync, convention compliance, the gate's own files, and a template for domain reviewers. Frontmatter lets harnesses load them as subagents. |
 | **Skills** | [`skills/`](../skills/) | `new-plan`, `new-reviewer`, `skills-audit`, `cleanup`, `migrate`, `docs-drift-audit` with `--with drift-audit`, and `dependency-versioning` with `--with dependency-versioning`, installed into the harness-neutral `.agents/skills/`. |
-| **Mechanisms** | [`mechanisms/`](../mechanisms/) | Config-driven enforcement (review gate, git-guard, production guard, convention lint). The review gate runs in the git pre-commit and as a CLI, the same on every harness; git-guard, the production guard and the lint also run from Claude Code / Cursor hook payloads, for earlier checks. |
+| **Mechanisms** | [`mechanisms/`](../mechanisms/) | Config-driven enforcement (review gate, git-guard, production guard, convention lint). The review gate runs in the git pre-commit and as a CLI, the same on every harness; git-guard, the production guard and the lint also run from Claude Code, Cursor and Antigravity hook payloads, for earlier checks. |
 | **Packs** | [`packs/`](../packs/) | Knowledge for one stack, installed only where it's used: [`supabase`](../packs/supabase/README.md) (what reaches the production project, `db-read`, a reviewer, the pre-merge migration check). A pack's `reviewers/*.md` install beside the framework's in `.ssdd/reviewers/`; its `routes.json` routes are suggested, never written into the project's config. |
-| **Adapters** | [`adapters/`](../adapters/) | Per-harness wiring for `claude-code/`, `cursor/`, and a `generic/AGENTS.md` every adapter shares. |
+| **Adapters** | [`adapters/`](../adapters/) | Per-harness wiring for `claude-code/`, `cursor/`, `antigravity/`, and a `generic/AGENTS.md` every adapter shares. |
 | **Installer** | [`bin/ssdd.mjs`](../bin/ssdd.mjs) | Installs a tagged release, writes a lock, and later three-way merges updates. |
 
 ## Setup
 
-After `node ~/ssdd/bin/ssdd.mjs install /path/to/project claude-code,cursor`
+After `node ~/ssdd/bin/ssdd.mjs install /path/to/project`
 ([Quick start](../README.md#quick-start)):
 
-Use `generic` instead of the adapter list for any other harness
-(`inject.sh /path/to/project claude-code,cursor` does the same). It installs
+With no adapter list it wires every harness SSDD has an adapter for
+(`claude-code,cursor,antigravity`): each one's files sit unused under the
+others, so switching harness needs no step. A harness whose hook file is
+already the project's own is left out, and named. Name a list to install fewer, or
+`generic` for none (`inject.sh /path/to/project` does the same). An existing
+repo keeps its lock's list on `update`; `status` names a harness it lacks,
+and `update <repo> --adapters claude-code,cursor,antigravity` adds it. It installs
 the newest release: `process/`, `reviewers/` and the hooks into
 `<project>/.ssdd/`, the git pre-commit hook, the skills, and each adapter's
 wiring, and each pack the repo matches (`--packs a,b` or `--packs none`

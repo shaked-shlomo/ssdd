@@ -26,7 +26,8 @@ subagents start in the main checkout, and a reviewer given no input answers
 
 Claude Code: `/code-review <target> <effort>`, plus `--comment` if given; it verifies
 its own findings. Cursor: its bug-review skill, skipping any step that checks out or
-stashes in the user's checkout. Neither → say so; don't imitate one. Its findings
+stashes in the user's checkout. Antigravity: its built-in `review-agent`. None of
+these → say so; don't imitate one. Its findings
 are the known list.
 
 ## 3. SSDD's reviewers

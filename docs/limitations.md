@@ -69,7 +69,9 @@ real project.
 - Untracked files are a warning at commit.
 - Cursor's warnings are best effort. It may not surface `agent_message` on
   an allowed call, so git-guard's bulk-add and amend warnings may not reach
-  the agent there.
+  the agent there. Antigravity doesn't show them at all, and doesn't run the
+  lint at edit time or prod-guard on MCP calls
+  ([why](../adapters/antigravity/README.md#not-wired-and-why)).
 - **The production guard asks; it isn't a sandbox.** It judges the command
   line, as the git guard does, and in Claude Code runs on every MCP call (the
   settings can't follow which packs are installed); see [the pack's known

@@ -4,6 +4,7 @@
 //   node .ssdd/hooks/work-state.mjs                    the full view
 //   node .ssdd/hooks/work-state.mjs --session-start    capped, for a session-start hook
 //   node .ssdd/hooks/work-state.mjs --session-start=cursor   the same, as Cursor JSON
+//   node .ssdd/hooks/work-state.mjs --session-start=antigravity   the same, as Antigravity JSON
 //   node .ssdd/hooks/work-state.mjs --staged           the close check and the untracked-file note (pre-commit)
 //   node .ssdd/hooks/work-state.mjs --migrate          rewrite this checkout's plans for v3
 //   node .ssdd/hooks/work-state.mjs --migrate-check <ref>   what the migration lost or left
@@ -424,12 +425,16 @@ export const SESSION_CAP = Object.freeze({ lines: 12, bytes: 1536 });
 
 // A session-start hook must never fail or flood the session: capped output,
 // and exit 0 whatever happens.
-function sessionStart(repo, cursor) {
+// harness: '' (plain text: Claude Code), 'cursor' or 'antigravity'.
+function sessionStart(repo, harness) {
   let text;
   try { text = render(collect(repo), { cap: SESSION_CAP }); } catch (e) {
     text = `SSDD · work state unavailable (${String(e?.message ?? e).split('\n')[0].slice(0, 120)})\n`;
   }
-  if (text) process.stdout.write(cursor ? JSON.stringify({ additional_context: text }) + '\n' : text);
+  if (!text) return 0;
+  if (harness === 'cursor') process.stdout.write(JSON.stringify({ additional_context: text }) + '\n');
+  else if (harness === 'antigravity') process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] }) + '\n');
+  else process.stdout.write(text);
   return 0;
 }
 
@@ -621,7 +626,7 @@ function main(argv) {
   if (check >= 0) return migrateCheck(process.cwd(), argv[check + 1]);
   if (argv.includes('--next-plan')) return nextPlan(process.cwd());
   const repo = process.env.CLAUDE_PROJECT_DIR || process.env.SSDD_PROJECT_DIR || process.cwd();
-  if (start) return sessionStart(repo, start === '--session-start=cursor');
+  if (start) return sessionStart(repo, start.slice('--session-start='.length));
   process.stdout.write(render(collect(repo)));
   return 0;
 }
